@@ -167,7 +167,7 @@ several steps, so without explicit consumption a buffered attack fires once per 
 In the editor and in any build with `UNITY_ENABLE_CHECKS`, the failures that are otherwise silent
 announce themselves.
 
-Register a surface and any intent nobody consumes is reported by name:
+Register a surface and any field whose presses never get consumed is reported by name:
 
 ```csharp
 void OnEnable()  => FixedInputDiagnostics.Register(this);
@@ -175,13 +175,21 @@ void OnDisable() => FixedInputDiagnostics.Unregister(this);
 ```
 
 ```
-[FixedInput] 'Attack' on CharacterInput on 'Player' was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'Attack' on CharacterInput on 'Player': 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either nothing reads this field, or its reader runs before its writer in the same step.
+A writer in FixedUpdate must execute before its readers.
 ```
 
 A wrong execution order, a missing tick source, or a reader that forgot to read used to produce a
 character that mysteriously ignored input. Now it produces that.
+
+The check reports a field, not a press. A state machine ignores presses on purpose: Attack while
+airborne or staggered, Jump in mid-air. Reporting each one would bury the real failures under
+noise, and the usual response to noise is to stop registering the surface. The failures the check
+exists for make *every* press fail, so a field is reported once, on its third expired press, and
+only if none of its presses has been consumed or cleared since it was registered. Once a reader
+has taken one, that field stays quiet until the surface is registered again.
 
 `[FixedInputWindow(5)]` on a field tells the check how long that field is allowed to stay armed,
 since the window itself lives at the call site.
@@ -210,7 +218,9 @@ arithmetic, so it drops into an `IComponentData` and Burst compiles it.
 
 The entity diagnostic is better than the managed one: it needs no registration at all. ECS publishes
 its own type layout, so the scan finds every component holding an intent, wherever inside the
-component it sits.
+component it sits. It reports by the same rule, once per intent of each entity, on its third expired
+press with none ever consumed. With nothing to register, an entity's history starts the first time
+the check sees it and ends when the entity is destroyed.
 
 Two limits worth knowing:
 
