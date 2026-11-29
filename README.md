@@ -62,7 +62,7 @@ The point is the input surface between writers and readers. Put a project's inpu
 - **One-Shot Input Intents**: `FixedInputEvent` is valid for one fixed step, with a peek/consume split and per-read buffering windows. Two unmanaged fields, so it works as an `IComponentData` and from Burst-compiled code.
 - **A Tick That Installs Itself**: The default source installs into the `PlayerLoop` at the end of the fixed phase, so it needs no scene object and no script execution order, and physics callbacks observe the step they are actually in.
 - **Swappable Clocks**: `ITickSource` is an interface, so a project can run off a clock it already owns.
-- **Diagnostics That Name The Problem**: Development builds report an intent nobody consumed and two writers that fought over one field, instead of a character that mysteriously ignores input.
+- **Diagnostics That Name The Problem**: Development builds report an input nobody ever consumes and two writers that fought over one field, instead of a character that mysteriously ignores input.
 - **Optional Entities Support**: Compiled only when the Entities package is present.
 - **A Sample To Learn From**: One character driven by a keyboard and by a scripted agent through the same input surface, in a MonoBehaviour scene and an Entities scene, with an overlay that shows every intent step by step and lets you cap the frame rate and scale time, so you can prove frame independence rather than assume it.
 

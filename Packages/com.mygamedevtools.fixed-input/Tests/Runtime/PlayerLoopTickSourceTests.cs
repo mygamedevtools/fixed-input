@@ -197,9 +197,10 @@ namespace MyGameDevTools.FixedInput.Tests
 
             LonelyWriter writer = Spawn<LonelyWriter>("LonelyWriter");
 
-            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("'Attack'.*never consumed"));
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("'Attack'.*none was ever consumed"));
 
-            for (int step = 0; step < 5; step++)
+            // Three presses, each expiring a step after it was set.
+            for (int step = 0; step < 12; step++)
                 yield return new WaitForFixedUpdate();
 
             FixedInputDiagnostics.Unregister(writer);
@@ -233,7 +234,7 @@ namespace MyGameDevTools.FixedInput.Tests
         {
             public FixedInputEvent Attack;
 
-            bool _pressed;
+            int _steps;
 
             void OnEnable() => FixedInputDiagnostics.Register(this);
 
@@ -241,11 +242,9 @@ namespace MyGameDevTools.FixedInput.Tests
 
             void FixedUpdate()
             {
-                if (_pressed)
-                    return;
-
-                _pressed = true;
-                Attack.Set(MyFixedTick.Current);
+                // Every other step, so each press expires before the next one replaces it.
+                if (_steps++ % 2 == 0)
+                    Attack.Set(MyFixedTick.Current);
             }
         }
 
