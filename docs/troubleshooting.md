@@ -7,19 +7,18 @@ sidebar_position: 5
 ## An intent is set but never consumed
 
 ```
-[FixedInput] 'Attack' on CharacterInput on 'Player' was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'Attack' on CharacterInput on 'Player': 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either nothing reads this field, or its reader runs before its writer in the same step.
 A writer in FixedUpdate must execute before its readers.
 ```
 
-Work through the causes in order:
+The check reports a field only after several of its presses expired and none was ever consumed, so this is not one press a reader chose to ignore. Work through the causes in order:
 
 1. **Nothing reads the field.** Every discrete intent on a registered surface needs a reader that calls `TryConsume`, or `Clear` if it decides not to act.
 2. **The reader runs before the writer.** A writer in `FixedUpdate` must run before its readers in the same step. Give it an earlier execution order, such as `[DefaultExecutionOrder(-10)]`, or move it to `Update`, where it binds to the next step instead. See [The Tick](./advanced-usage/the-tick.md).
 3. **The reader only peeks.** `Peek` never consumes. The code that acts must call `TryConsume`.
-4. **The window is wider than the field declares.** A reader that passes `window: 5` to a field without `[FixedInputWindow(5)]` gets reported the step after each press, even though the press was used. Declare the widest window any reader passes. See [Diagnostics](./advanced-usage/diagnostics.md#declaring-a-fields-window).
-5. **The press legitimately went unused**, for example a jump pressed mid-air that expired before landing. If that is the design, ignore the message or widen the window.
+4. **The reader hasn't had its chance yet.** A field read only in a state the player rarely reaches can collect three expired presses before its first is used. If that is the design, ignore the message, or `Clear` the presses the reader decides not to act on.
 
 In the Entities version of this message, the cause is the same with systems instead of components: a missing reader system, or a reader ordered before its writer in the same group.
 

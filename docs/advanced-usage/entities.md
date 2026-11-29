@@ -97,12 +97,14 @@ Without it, the two counts drift hundreds of steps apart within a minute. `new E
 The entity diagnostic is better than the managed one: it needs no registration at all. ECS publishes its own type layout, so the scan finds every component holding an intent, wherever inside the component it sits, including nested structs, and reads each field's `[FixedInputWindow]`.
 
 ```
-[FixedInput] 'CharacterInput.Attack' on Entity(12:1) was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'CharacterInput.Attack' on Entity(12:1): 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either no system reads this field, or its reader is ordered before its writer in the same step.
 ```
 
 It runs in the editor and in builds with `UNITY_ENABLE_CHECKS`, at the end of the fixed-step group just before the tick advances, and disables itself when no component in the project holds an intent. `FixedInputDiagnostics.Enabled` and `DefaultWindow` apply to it too.
+
+It reports by the same rule as the managed check: each intent of each entity once, on its third expired press, and only if none was ever consumed or cleared. With nothing to register, an entity's count starts the first time the check sees it and ends when the entity is destroyed. See [Diagnostics](./diagnostics.md#intents-nobody-consumed).
 
 ## Inspector
 

@@ -13,7 +13,7 @@ The point is what that makes possible. Put a project's input vocabulary in a pla
 * **One-Shot Input Intents**: `FixedInputEvent` is valid for one fixed step, with a peek/consume split and per-read buffering windows. Two unmanaged fields, so it works as an `IComponentData` and from Burst-compiled code.
 * **A Tick That Installs Itself**: The default source installs into the `PlayerLoop` at the end of the fixed phase, so it needs no scene object and no script execution order.
 * **Swappable Clocks**: `ITickSource` is an interface, so a project can run off a clock it already owns.
-* **Diagnostics That Name The Problem**: The editor and development builds report an intent nobody consumed and two writers that fought over one field.
+* **Diagnostics That Name The Problem**: The editor and development builds report an input nobody ever consumes and two writers that fought over one field.
 * **Optional Entities Support**: Compiled only when the Entities package is present.
 
 ## Installation
