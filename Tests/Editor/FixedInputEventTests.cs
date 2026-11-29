@@ -125,6 +125,22 @@ namespace MyGameDevTools.FixedInput.Tests
         }
 
         [Test]
+        public void ConsumeAndClear_KeepTheSetTick()
+        {
+            // The unconsumed check tells a taken press from an ignored one by this tick, and
+            // equality treats a disarmed value's tick as meaningless, so only this test pins it.
+            FixedInputEvent consumed = default;
+            consumed.Set(100);
+            Assert.IsTrue(consumed.TryConsume(100));
+            Assert.AreEqual(100u, consumed.SetTick);
+
+            FixedInputEvent cleared = default;
+            cleared.Set(200);
+            cleared.Clear();
+            Assert.AreEqual(200u, cleared.SetTick);
+        }
+
+        [Test]
         public void Set_AgainRebindsToTheNewTick()
         {
             FixedInputEvent input = default;

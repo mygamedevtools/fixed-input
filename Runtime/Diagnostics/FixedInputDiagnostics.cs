@@ -28,16 +28,26 @@ namespace MyGameDevTools.FixedInput
         static readonly Dictionary<FieldInfo, uint> _windowByField = new Dictionary<FieldInfo, uint>();
         static readonly Dictionary<WriterKey, WriteRecord> _writes = new Dictionary<WriterKey, WriteRecord>();
         static readonly HashSet<WriterKey> _reportedDoubleWrite = new HashSet<WriterKey>();
-        static readonly HashSet<WriterKey> _reportedUnconsumed = new HashSet<WriterKey>();
+        static readonly Dictionary<WriterKey, FieldHistory> _history = new Dictionary<WriterKey, FieldHistory>();
+
+        // Expired presses a field may collect, with none ever taken, before it is reported. One is
+        // not enough: a stateful reader ignores a press on purpose in a state that does not listen,
+        // and the first press can land there.
+        internal const int UnconsumedThreshold = 3;
 #endif
 
-        /// <summary>Watches an input surface for intents nobody consumes.</summary>
+        /// <summary>Watches an input surface for fields whose presses nobody ever consumes.</summary>
         [Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void Register(object surface)
         {
 #if UNITY_EDITOR || UNITY_ENABLE_CHECKS
             if (surface == null)
                 return;
+
+            // A registration starts from what the fields hold now, so a press set and taken before
+            // the first check still reads as taken, and nothing from an earlier registration counts.
+            foreach (FieldInfo field in FieldsOf(surface.GetType()))
+                _history[new WriterKey(surface, field.Name)] = FieldHistory.Observe((FixedInputEvent)field.GetValue(surface));
 
             foreach (WeakReference<object> known in _surfaces)
             {
@@ -59,6 +69,9 @@ namespace MyGameDevTools.FixedInput
                 if (!_surfaces[i].TryGetTarget(out object target) || ReferenceEquals(target, surface))
                     _surfaces.RemoveAt(i);
             }
+
+            if (surface != null)
+                ForgetHistory(surface);
 #endif
         }
 
@@ -104,7 +117,10 @@ namespace MyGameDevTools.FixedInput
 #endif
         }
 
-        /// <summary>Reports every registered intent that is armed and past its window.</summary>
+        /// <summary>
+        /// Reports every registered field whose presses keep expiring while none has ever been
+        /// consumed. Runs at the start of a step, looking back at the step that just finished.
+        /// </summary>
         [Conditional("UNITY_EDITOR"), Conditional("UNITY_ENABLE_CHECKS")]
         public static void CheckForUnconsumed(uint tick)
         {
@@ -116,6 +132,9 @@ namespace MyGameDevTools.FixedInput
             {
                 if (!_surfaces[i].TryGetTarget(out object surface) || surface is UnityEngine.Object dead && dead == null)
                 {
+                    if (surface != null)
+                        ForgetHistory(surface);
+
                     _surfaces.RemoveAt(i);
                     continue;
                 }
@@ -126,31 +145,22 @@ namespace MyGameDevTools.FixedInput
 
                     WriterKey key = new WriterKey(surface, field.Name);
 
-                    if (!value.IsArmed)
-                    {
-                        // Consumed or cleared, so the incident is over and the next one is worth
-                        // hearing about.
-                        _reportedUnconsumed.Remove(key);
-                        continue;
-                    }
+                    if (!_history.TryGetValue(key, out FieldHistory history))
+                        history = FieldHistory.Observe(value);
 
                     uint window = WindowOf(field);
-                    uint age = unchecked(tick - value.SetTick);
 
-                    // A future set tick underflows to an enormous age, which is an Update-phase
-                    // writer waiting for its step rather than anything lost.
-                    if (age <= window || age > uint.MaxValue / 2)
-                        continue;
+                    if (history.Track(value, tick, window))
+                    {
+                        Debug.LogWarning(
+                            $"[FixedInput] '{field.Name}' on {Describe(surface)}: {history.ExpiredPresses} presses expired and none was ever consumed " +
+                            $"(the last set at tick {value.SetTick}, now tick {tick}, window {window}).\n" +
+                            "Either nothing reads this field, or its reader runs before its writer in the same step. " +
+                            "A writer in FixedUpdate must execute before its readers.",
+                            surface as UnityEngine.Object);
+                    }
 
-                    if (!_reportedUnconsumed.Add(key))
-                        continue;
-
-                    Debug.LogWarning(
-                        $"[FixedInput] '{field.Name}' on {Describe(surface)} was set at tick {value.SetTick} and never consumed " +
-                        $"(now tick {tick}, window {window}).\n" +
-                        "Either nothing reads this field, or its reader runs before its writer in the same step. " +
-                        "A writer in FixedUpdate must execute before its readers.",
-                        surface as UnityEngine.Object);
+                    _history[key] = history;
                 }
             }
 #endif
@@ -160,15 +170,21 @@ namespace MyGameDevTools.FixedInput
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void OnEnteringPlayMode() => ResetState();
 
-        /// <summary>Forgets every watched surface, recorded write and suppressed report.</summary>
+        /// <summary>Forgets every watched surface, recorded write, field history and suppressed report.</summary>
         internal static void ResetState()
         {
             _surfaces.Clear();
             _writes.Clear();
             _reportedDoubleWrite.Clear();
-            _reportedUnconsumed.Clear();
+            _history.Clear();
             DefaultWindow = 0;
             Enabled = true;
+        }
+
+        static void ForgetHistory(object surface)
+        {
+            foreach (FieldInfo field in FieldsOf(surface.GetType()))
+                _history.Remove(new WriterKey(surface, field.Name));
         }
 
         static FieldInfo[] FieldsOf(Type type)
@@ -226,6 +242,69 @@ namespace MyGameDevTools.FixedInput
             public override bool Equals(object obj) => obj is WriterKey other && Equals(other);
 
             public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_surface), _field);
+        }
+
+        /// <summary>
+        /// What the unconsumed check knows about one watched field: one field of a registered
+        /// surface, or one intent of one entity.
+        /// </summary>
+        internal struct FieldHistory
+        {
+            // The field as the last check saw it.
+            public uint LastSetTick;
+            public bool WasArmed;
+
+            // Whether a press was ever consumed or cleared since watching began.
+            public bool EverTaken;
+
+            // Expired presses counted while EverTaken is false, and the set tick of the last one.
+            public int ExpiredPresses;
+            public uint LastExpiredSetTick;
+
+            public static FieldHistory Observe(FixedInputEvent value) =>
+                new FieldHistory { LastSetTick = value.SetTick, WasArmed = value.IsArmed };
+
+            /// <summary>
+            /// Folds in what this check sees, and returns true exactly once: when the field's
+            /// presses have expired often enough, with none ever taken, to be worth reporting.
+            /// </summary>
+            public bool Track(FixedInputEvent value, uint tick, uint window)
+            {
+                bool report = !EverTaken && Inspect(value, tick, window);
+
+                LastSetTick = value.SetTick;
+                WasArmed = value.IsArmed;
+                return report;
+            }
+
+            bool Inspect(FixedInputEvent value, uint tick, uint window)
+            {
+                if (!value.IsArmed)
+                {
+                    // TryConsume and Clear disarm but keep the set tick. Seen armed last time, or
+                    // set again since, means a reader took a press, so something does read this
+                    // field and any press it ignores from now on is a choice.
+                    if (WasArmed || value.SetTick != LastSetTick)
+                        EverTaken = true;
+
+                    return false;
+                }
+
+                uint age = unchecked(tick - value.SetTick);
+
+                // A future set tick underflows to an enormous age, which is an Update-phase writer
+                // waiting for its step rather than anything lost.
+                if (age <= window || age > uint.MaxValue / 2)
+                    return false;
+
+                // One press stays armed and expired for many steps, and counts once.
+                if (ExpiredPresses > 0 && LastExpiredSetTick == value.SetTick)
+                    return false;
+
+                ExpiredPresses++;
+                LastExpiredSetTick = value.SetTick;
+                return ExpiredPresses == UnconsumedThreshold;
+            }
         }
 
         readonly struct WriteRecord
