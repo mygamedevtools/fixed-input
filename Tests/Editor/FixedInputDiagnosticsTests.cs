@@ -36,77 +36,176 @@ namespace MyGameDevTools.FixedInput.Tests
             FixedInputDiagnostics.ResetState();
         }
 
-        [Test]
-        public void AnIntentNobodyConsumes_IsReportedAndNamed()
+        /// <summary>A press set during its step, read by nobody, and checked once its window has lapsed.</summary>
+        void ExpireAttack(uint tick)
         {
-            _surface.Attack.Set(100);
+            _surface.Attack.Set(tick);
+            FixedInputDiagnostics.CheckForUnconsumed(tick);
+            FixedInputDiagnostics.CheckForUnconsumed(tick + 1);
+        }
 
-            // Still consumable during its own step, so nothing yet.
-            FixedInputDiagnostics.CheckForUnconsumed(100);
+        [Test]
+        public void AFieldNobodyReads_IsReportedOnItsThirdExpiredPress()
+        {
+            ExpireAttack(100);
+            ExpireAttack(110);
 
-            LogAssert.Expect(LogType.Warning, new Regex("'Attack'.*set at tick 100 and never consumed"));
-            FixedInputDiagnostics.CheckForUnconsumed(101);
+            // A stateful reader may ignore the first press or two on purpose, so nothing yet.
+            LogAssert.NoUnexpectedReceived();
+
+            LogAssert.Expect(LogType.Warning, new Regex("'Attack'.*3 presses expired and none was ever consumed.*set at tick 120"));
+            ExpireAttack(120);
         }
 
         [Test]
         public void AConsumedIntent_IsNotReported()
         {
+            for (uint tick = 100; tick <= 120; tick += 10)
+            {
+                _surface.Attack.Set(tick);
+                Assert.IsTrue(_surface.Attack.TryConsume(tick));
+
+                FixedInputDiagnostics.CheckForUnconsumed(tick);
+                FixedInputDiagnostics.CheckForUnconsumed(tick + 1);
+            }
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void AFieldConsumedOnce_StaysSilentWhenLaterPressesExpire()
+        {
+            // An Update-phase writer binds to the next step, so the check sees the press armed
+            // before the reader takes it.
+            _surface.Attack.Set(101);
+            FixedInputDiagnostics.CheckForUnconsumed(100);
+            Assert.IsTrue(_surface.Attack.TryConsume(101));
+            FixedInputDiagnostics.CheckForUnconsumed(101);
+
+            // What a state machine does with Attack while airborne: something reads the field, it
+            // just chose not to.
+            for (uint tick = 110; tick <= 150; tick += 10)
+                ExpireAttack(tick);
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void APressSetAndConsumedWithinOneStep_CountsAsTaken()
+        {
+            // A FixedUpdate writer ahead of its reader: the check never sees this press armed.
             _surface.Attack.Set(100);
             Assert.IsTrue(_surface.Attack.TryConsume(100));
-
-            FixedInputDiagnostics.CheckForUnconsumed(101);
-            FixedInputDiagnostics.CheckForUnconsumed(102);
-        }
-
-        [Test]
-        public void ADeclaredWindow_DelaysTheReportUntilTheIntentIsActuallyLost()
-        {
-            _surface.Combo.Set(100);
-
-            for (uint tick = 100; tick <= 105; tick++)
-                FixedInputDiagnostics.CheckForUnconsumed(tick);
-
-            LogAssert.Expect(LogType.Warning, new Regex("'Combo'.*window 5"));
-            FixedInputDiagnostics.CheckForUnconsumed(106);
-        }
-
-        [Test]
-        public void AnIntentBoundToAFutureStep_IsNotReported()
-        {
-            // What an Update-phase writer produces between the increment and the next step.
-            _surface.Attack.Set(101);
-
             FixedInputDiagnostics.CheckForUnconsumed(100);
+
+            for (uint tick = 110; tick <= 150; tick += 10)
+                ExpireAttack(tick);
+
+            LogAssert.NoUnexpectedReceived();
         }
 
         [Test]
-        public void TheSameLossIsReportedOncePerIncident_NotOncePerStep()
+        public void Clear_CountsAsTaken()
         {
             _surface.Attack.Set(100);
-
-            LogAssert.Expect(LogType.Warning, new Regex("'Attack'"));
-            FixedInputDiagnostics.CheckForUnconsumed(101);
-
-            // Would be twenty identical lines a second without the suppression.
-            for (uint tick = 102; tick <= 120; tick++)
-                FixedInputDiagnostics.CheckForUnconsumed(tick);
-        }
-
-        [Test]
-        public void AfterTheIncidentEnds_TheNextOneIsReportedAgain()
-        {
-            _surface.Attack.Set(100);
-            LogAssert.Expect(LogType.Warning, new Regex("set at tick 100"));
-            FixedInputDiagnostics.CheckForUnconsumed(101);
-
+            FixedInputDiagnostics.CheckForUnconsumed(100);
             _surface.Attack.Clear();
-            FixedInputDiagnostics.CheckForUnconsumed(102);
+            FixedInputDiagnostics.CheckForUnconsumed(101);
 
-            // A recurring bug must keep being reported, or the suppression hides the thing it is
-            // meant to surface.
-            _surface.Attack.Set(200);
-            LogAssert.Expect(LogType.Warning, new Regex("set at tick 200"));
-            FixedInputDiagnostics.CheckForUnconsumed(201);
+            for (uint tick = 110; tick <= 150; tick += 10)
+                ExpireAttack(tick);
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void ADeclaredWindow_DelaysEachExpiryUntilThePressIsActuallyLost()
+        {
+            for (uint set = 100; set <= 120; set += 10)
+            {
+                _surface.Combo.Set(set);
+
+                for (uint tick = set; tick <= set + 5; tick++)
+                    FixedInputDiagnostics.CheckForUnconsumed(tick);
+
+                if (set == 120)
+                {
+                    // Two presses lost and the third still inside its window.
+                    LogAssert.NoUnexpectedReceived();
+                    LogAssert.Expect(LogType.Warning, new Regex("'Combo'.*3 presses expired.*window 5"));
+                }
+
+                FixedInputDiagnostics.CheckForUnconsumed(set + 6);
+            }
+        }
+
+        [Test]
+        public void AnIntentBoundToAFutureStep_IsNotCounted()
+        {
+            ExpireAttack(100);
+            ExpireAttack(110);
+
+            // What an Update-phase writer produces between the increment and the next step.
+            _surface.Attack.Set(121);
+            FixedInputDiagnostics.CheckForUnconsumed(120);
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void OnePressCountsOnce_HoweverLongItStaysExpired()
+        {
+            _surface.Attack.Set(100);
+
+            for (uint tick = 100; tick <= 200; tick++)
+                FixedInputDiagnostics.CheckForUnconsumed(tick);
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void AFieldIsReportedOnce_NotOncePerLaterPress()
+        {
+            LogAssert.Expect(LogType.Warning, new Regex("'Attack'"));
+
+            // Would be a line per press for the rest of the session without the suppression.
+            for (uint tick = 100; tick <= 200; tick += 10)
+                ExpireAttack(tick);
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void RegisteringAgain_ForgetsEarlierExpiredPresses()
+        {
+            ExpireAttack(100);
+            ExpireAttack(110);
+
+            FixedInputDiagnostics.Unregister(_surface);
+            FixedInputDiagnostics.Register(_surface);
+
+            ExpireAttack(120);
+            ExpireAttack(130);
+            LogAssert.NoUnexpectedReceived();
+
+            LogAssert.Expect(LogType.Warning, new Regex("'Attack'.*set at tick 140"));
+            ExpireAttack(140);
+        }
+
+        [Test]
+        public void RegisteringAgain_ForgetsThatAPressWasTaken()
+        {
+            _surface.Attack.Set(100);
+            Assert.IsTrue(_surface.Attack.TryConsume(100));
+            FixedInputDiagnostics.CheckForUnconsumed(100);
+
+            FixedInputDiagnostics.Unregister(_surface);
+            FixedInputDiagnostics.Register(_surface);
+
+            LogAssert.Expect(LogType.Warning, new Regex("'Attack'.*3 presses expired"));
+
+            for (uint tick = 110; tick <= 130; tick += 10)
+                ExpireAttack(tick);
         }
 
         [Test]
@@ -142,11 +241,13 @@ namespace MyGameDevTools.FixedInput.Tests
         {
             FixedInputDiagnostics.Enabled = false;
 
-            _surface.Attack.Set(100);
-            FixedInputDiagnostics.CheckForUnconsumed(200);
+            for (uint tick = 100; tick <= 200; tick += 10)
+                ExpireAttack(tick);
 
             FixedInputDiagnostics.NoteSet(_surface, nameof(Surface.Attack), 100);
             FixedInputDiagnostics.NoteSet(_surface, nameof(Surface.Attack), 100);
+
+            LogAssert.NoUnexpectedReceived();
         }
 
         [Test]
@@ -154,8 +255,10 @@ namespace MyGameDevTools.FixedInput.Tests
         {
             FixedInputDiagnostics.Unregister(_surface);
 
-            _surface.Attack.Set(100);
-            FixedInputDiagnostics.CheckForUnconsumed(200);
+            for (uint tick = 100; tick <= 200; tick += 10)
+                ExpireAttack(tick);
+
+            LogAssert.NoUnexpectedReceived();
         }
     }
 }

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace MyGameDevTools.FixedInput.Entities
 {
-    /// <summary>Reports entity intents that nobody consumed.</summary>
+    /// <summary>Reports entity intents whose presses nobody ever consumes.</summary>
     [UpdateInGroup(typeof(FixedStepSimulationSystemGroup), OrderLast = true)]
     [UpdateBefore(typeof(FixedTickEntitiesSystem))]
     public partial struct FixedInputEventEntitiesDiagnostics : ISystem
@@ -24,7 +24,19 @@ namespace MyGameDevTools.FixedInput.Entities
             public FixedString128Bytes Description;
         }
 
+        /// <summary>One intent of one entity.</summary>
+        struct EntityField : IEquatable<EntityField>
+        {
+            public Entity Entity;
+            public int Field;
+
+            public bool Equals(EntityField other) => Entity == other.Entity && Field == other.Field;
+
+            public override int GetHashCode() => Entity.GetHashCode() * 397 ^ Field;
+        }
+
         NativeList<IntentField> _fields;
+        NativeHashMap<EntityField, FixedInputDiagnostics.FieldHistory> _history;
         NativeArray<DynamicComponentTypeHandle> _handles;
         EntityTypeHandle _entityHandle;
         EntityQuery _query;
@@ -69,6 +81,8 @@ namespace MyGameDevTools.FixedInput.Entities
 
             _entityHandle = state.GetEntityTypeHandle();
 
+            _history = new NativeHashMap<EntityField, FixedInputDiagnostics.FieldHistory>(64, Allocator.Persistent);
+
             state.RequireForUpdate<FixedTickSingleton>();
         }
 
@@ -79,6 +93,9 @@ namespace MyGameDevTools.FixedInput.Entities
 
             if (_handles.IsCreated)
                 _handles.Dispose();
+
+            if (_history.IsCreated)
+                _history.Dispose();
         }
 
         public void OnUpdate(ref SystemState state)
@@ -98,6 +115,7 @@ namespace MyGameDevTools.FixedInput.Entities
             _entityHandle.Update(ref state);
 
             NativeArray<ArchetypeChunk> chunks = _query.ToArchetypeChunkArray(Allocator.Temp);
+            int watched = 0;
 
             foreach (ArchetypeChunk chunk in chunks)
             {
@@ -115,26 +133,45 @@ namespace MyGameDevTools.FixedInput.Entities
                     for (int e = 0; e < chunk.Count; e++)
                     {
                         FixedInputEvent value = ReadIntent(raw, e * field.ComponentSize + field.Offset);
+                        EntityField key = new EntityField { Entity = entities[e], Field = f };
 
-                        if (!value.IsArmed)
-                            continue;
+                        // An entity has no registration, so its history starts the first time the
+                        // check sees it, as if from the default value a component is created with.
+                        _history.TryGetValue(key, out FixedInputDiagnostics.FieldHistory history);
 
-                        uint age = unchecked(tick - value.SetTick);
+                        if (history.Track(value, tick, field.Window))
+                        {
+                            Debug.LogWarning(
+                                $"[FixedInput] '{field.Description}' on {entities[e].ToFixedString()}: {history.ExpiredPresses} presses expired " +
+                                $"and none was ever consumed (the last set at tick {value.SetTick}, now tick {tick}, window {field.Window}).\n" +
+                                "Either no system reads this field, or its reader is ordered before its writer in the same step.");
+                        }
 
-                        // A future set tick underflows to an enormous age, which means an intent
-                        // waiting for its step rather than one that was lost.
-                        if (age <= field.Window || age > uint.MaxValue / 2)
-                            continue;
-
-                        Debug.LogWarning(
-                            $"[FixedInput] '{field.Description}' on {entities[e].ToFixedString()} was set at tick {value.SetTick} " +
-                            $"and never consumed (now tick {tick}, window {field.Window}).\n" +
-                            "Either no system reads this field, or its reader is ordered before its writer in the same step.");
+                        _history[key] = history;
+                        watched++;
                     }
                 }
             }
 
             chunks.Dispose();
+
+            // Every watched intent was visited above, so anything more is a destroyed entity or a
+            // removed component.
+            if (_history.Count > watched)
+                ForgetUnwatched(ref state);
+        }
+
+        void ForgetUnwatched(ref SystemState state)
+        {
+            NativeArray<EntityField> keys = _history.GetKeyArray(Allocator.Temp);
+
+            foreach (EntityField key in keys)
+            {
+                if (!state.EntityManager.Exists(key.Entity) || !state.EntityManager.HasComponent(key.Entity, _fields[key.Field].Component))
+                    _history.Remove(key);
+            }
+
+            keys.Dispose();
         }
 
         static unsafe FixedInputEvent ReadIntent(NativeArray<byte> raw, int byteOffset)
