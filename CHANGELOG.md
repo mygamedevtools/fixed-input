@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/mygamedevtools/fixed-input/compare/1.0.0...1.0.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* only report inputs that are never consumed ([#9](https://github.com/mygamedevtools/fixed-input/issues/9)) ([5cef3ab](https://github.com/mygamedevtools/fixed-input/commit/5cef3ab243c193b36a2057e3e20921a64f848b7e))
+
 # [1.0.0](https://github.com/mygamedevtools/fixed-input/compare/0.2.0...1.0.0) (2026-11-19)
 
 
