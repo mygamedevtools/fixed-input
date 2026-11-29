@@ -1,11 +1,11 @@
 ---
 sidebar_position: 6
-description: Report intents nobody consumed and writers that fought over one field.
+description: Report inputs nobody ever consumes and writers that fought over one field.
 ---
 
 # Diagnostics
 
-An input surface has two failures that are silent by nature: an intent nobody consumed, and two writers that set the same intent in one step. Both used to produce a character that mysteriously ignored input. `FixedInputDiagnostics` turns them into messages that name the field.
+An input surface has two failures that are silent by nature: an input nobody ever consumes, and two writers that set the same intent in one step. Both used to produce a character that mysteriously ignored input. `FixedInputDiagnostics` turns them into messages that name the field.
 
 The checks run in the editor and in any player build that defines `UNITY_ENABLE_CHECKS`. Everything below compiles to nothing in a build without it, and none of it lives inside `FixedInputEvent`, which stays two fields in every configuration.
 
@@ -15,7 +15,7 @@ To get the checks in a player build, add `UNITY_ENABLE_CHECKS` to **Project Sett
 
 ## Intents nobody consumed
 
-Register a surface and any intent still armed after its window is reported by name:
+Register a surface and any field whose presses never get consumed is reported by name:
 
 ```cs
 void OnEnable()  => FixedInputDiagnostics.Register(this);
@@ -23,19 +23,25 @@ void OnDisable() => FixedInputDiagnostics.Unregister(this);
 ```
 
 ```
-[FixedInput] 'Attack' on CharacterInput on 'Player' was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'Attack' on CharacterInput on 'Player': 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either nothing reads this field, or its reader runs before its writer in the same step.
 A writer in FixedUpdate must execute before its readers.
 ```
 
-The check runs once per step, after every reader in it has had its chance. It finds every `FixedInputEvent` field on the surface by reflection, including private and inherited ones, and reports each incident once: the next report for that field waits until it has been consumed or cleared.
+The check runs once per step, after every reader in it has had its chance. It finds every `FixedInputEvent` field on the surface by reflection, including private and inherited ones.
+
+It reports a field, not a press. A state machine ignores presses on purpose: Attack while airborne or staggered, Jump in mid-air. Reporting each of those would bury the real failures under noise, and the usual response to noise is to stop registering the surface. The failures the check exists for, no reader at all, a reader that runs before its writer, or a stopped tick, make *every* press fail. So a field is reported once, on its third expired press, and only if none of its presses has been consumed or cleared since the surface was registered. Once a reader has taken one press, that field stays quiet until the surface is registered again.
+
+:::note
+Before 1.0.1, the check reported every press that expired unconsumed, so a state machine that ignored presses on purpose drew a warning each time.
+:::
 
 Registration holds a weak reference, so a surface that is garbage collected or destroyed drops out by itself. A surface does not have to be a `MonoBehaviour`; any object works, although a component gets its name and GameObject in the message and a click-to-select context.
 
 ### Declaring a field's window
 
-The window lives at each read, so the check cannot see it. Without a declaration, a field is assumed frame-exact and a buffered press is reported as lost the step after it was set. Declare the widest window any reader passes:
+The window lives at each read, so the check cannot see it. Without a declaration, a field is assumed frame-exact and a buffered press counts as expired the step after it was set. Declare the widest window any reader passes:
 
 ```cs
 [FixedInputWindow(5)] public FixedInputEvent Attack;
@@ -69,11 +75,11 @@ When both sets come from the **same** place, it is a warning instead: a writer i
 FixedInputDiagnostics.Enabled = false;
 ```
 
-`Enabled` defaults to `true` wherever the checks are compiled in. Entering play mode restores it, forgets every registered surface and resets `DefaultWindow` to `0`.
+`Enabled` defaults to `true` wherever the checks are compiled in. Entering play mode restores it, forgets every registered surface and what the check counted for it, and resets `DefaultWindow` to `0`.
 
 ## Entities
 
-The entity diagnostic needs no registration at all. ECS publishes its own type layout, so a system finds every component holding a `FixedInputEvent`, wherever inside the component it sits, and reads `[FixedInputWindow]` from those fields. See [Entities](./entities.md#diagnostics).
+The entity diagnostic needs no registration at all. ECS publishes its own type layout, so a system finds every component holding a `FixedInputEvent`, wherever inside the component it sits, and reads `[FixedInputWindow]` from those fields. It reports by the same rule, and an entity's count starts the first time the check sees it. See [Entities](./entities.md#diagnostics).
 
 ## The player loop
 
@@ -83,9 +89,9 @@ One more check lives in `MyFixedTick`: if fixed steps are running but the tick i
 
 | Member | |
 |---|---|
-| `Register(surface)` | Watches a surface for intents nobody consumes. |
+| `Register(surface)` | Watches a surface for fields whose presses nobody ever consumes. Registering it again starts its count fresh. |
 | `Unregister(surface)` | Stops watching a surface. |
 | `NoteSet(surface, field, tick)` | Records a write, so a second writer in the same step can be named. |
-| `CheckForUnconsumed(tick)` | Reports every registered intent armed past its window. The shipped tick sources call it; a [custom source](./tick-sources.md#your-own-source) should too. |
+| `CheckForUnconsumed(tick)` | Counts the registered presses that expired, and reports a field on its third with none ever consumed. The shipped tick sources call it; a [custom source](./tick-sources.md#your-own-source) should too. |
 | `Enabled` | Whether the checks run. |
 | `DefaultWindow` | The window assumed for a field without `[FixedInputWindow]`. |

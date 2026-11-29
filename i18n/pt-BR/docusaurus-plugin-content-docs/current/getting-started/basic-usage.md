@@ -34,7 +34,7 @@ public class CharacterInput : MonoBehaviour
 
 Intenções contínuas, como uma direção, são campos simples. Intenções discretas, como um aperto, são `FixedInputEvent`.
 
-Registrar a superfície permite que os [diagnósticos](../advanced-usage/diagnostics.md) reportem, pelo nome, qualquer intenção que ninguém consuma. `[FixedInputWindow(5)]` diz a eles por quanto tempo `Attack` pode ficar armada antes de ser considerada perdida. Ambos compilam para nada em um build de release.
+Registrar a superfície permite que os [diagnósticos](../advanced-usage/diagnostics.md) reportem, pelo nome, qualquer campo cujos apertos ninguém nunca consome. `[FixedInputWindow(5)]` diz a eles por quanto tempo `Attack` pode ficar armada antes de ser considerada perdida. Ambos compilam para nada em um build de release.
 
 ## 2. Escreva nela {/* #2-write-to-it */}
 

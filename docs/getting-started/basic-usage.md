@@ -34,7 +34,7 @@ public class CharacterInput : MonoBehaviour
 
 Continuous intents, like a direction, are plain fields. Discrete intents, like a press, are `FixedInputEvent`.
 
-Registering the surface lets the [diagnostics](../advanced-usage/diagnostics.md) report any intent nobody consumes, by name. `[FixedInputWindow(5)]` tells them how long `Attack` may stay armed before they call it lost. Both compile to nothing in a release build.
+Registering the surface lets the [diagnostics](../advanced-usage/diagnostics.md) report any field whose presses nobody ever consumes, by name. `[FixedInputWindow(5)]` tells them how long `Attack` may stay armed before they call it lost. Both compile to nothing in a release build.
 
 ## 2. Write to it
 

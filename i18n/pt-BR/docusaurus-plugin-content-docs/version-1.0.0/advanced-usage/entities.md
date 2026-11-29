@@ -97,12 +97,14 @@ Sem isso, as duas contagens se afastam centenas de passos em menos de um minuto.
 O diagnóstico de entidades é melhor que o gerenciado: ele não precisa de registro nenhum. O ECS publica o seu próprio layout de tipos, então a varredura encontra todo componente que guarda uma intenção, em qualquer lugar dentro do componente, incluindo structs aninhadas, e lê o `[FixedInputWindow]` de cada campo.
 
 ```
-[FixedInput] 'CharacterInput.Attack' on Entity(12:1) was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'CharacterInput.Attack' on Entity(12:1): 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either no system reads this field, or its reader is ordered before its writer in the same step.
 ```
 
 Ele roda no editor e em builds com `UNITY_ENABLE_CHECKS`, no fim do grupo de passo fixo logo antes de o tick avançar, e se desabilita quando nenhum componente do projeto guarda uma intenção. `FixedInputDiagnostics.Enabled` e `DefaultWindow` também se aplicam a ele.
+
+Ele reporta pela mesma regra da verificação gerenciada: cada intenção de cada entidade uma vez, no seu terceiro aperto expirado, e só se nenhum foi consumido ou limpo. Sem nada para registrar, a contagem de uma entidade começa na primeira vez que a verificação a vê e termina quando a entidade é destruída. Veja [Diagnósticos](./diagnostics.md#intents-nobody-consumed).
 
 ## Inspector {/* #inspector */}
 

@@ -7,19 +7,18 @@ sidebar_position: 5
 ## Uma intenção é definida mas nunca consumida {/* #an-intent-is-set-but-never-consumed */}
 
 ```
-[FixedInput] 'Attack' on CharacterInput on 'Player' was set at tick 4120 and never consumed
-(now tick 4121, window 0).
+[FixedInput] 'Attack' on CharacterInput on 'Player': 3 presses expired and none was ever consumed
+(the last set at tick 4127, now tick 4128, window 0).
 Either nothing reads this field, or its reader runs before its writer in the same step.
 A writer in FixedUpdate must execute before its readers.
 ```
 
-Verifique as causas nesta ordem:
+A verificação só reporta um campo depois que vários dos seus apertos expiraram e nenhum foi consumido, então não se trata de um aperto que um reader escolheu ignorar. Verifique as causas nesta ordem:
 
 1. **Nada lê o campo.** Toda intenção discreta em uma superfície registrada precisa de um reader que chame `TryConsume`, ou `Clear` se decidir não agir.
 2. **O reader roda antes do writer.** Um writer no `FixedUpdate` precisa rodar antes dos seus readers no mesmo passo. Dê a ele uma ordem de execução anterior, como `[DefaultExecutionOrder(-10)]`, ou mova-o para o `Update`, onde ele se liga ao próximo passo. Veja [O Tick](./advanced-usage/the-tick.md).
 3. **O reader só faz peek.** `Peek` nunca consome. O código que age precisa chamar `TryConsume`.
-4. **A janela é maior do que o campo declara.** Um reader que passa `window: 5` para um campo sem `[FixedInputWindow(5)]` é reportado no passo seguinte a cada aperto, mesmo que o aperto tenha sido usado. Declare a maior janela que qualquer reader passa. Veja [Diagnósticos](./advanced-usage/diagnostics.md#declaring-a-fields-window).
-5. **O aperto legitimamente não foi usado**, por exemplo um pulo apertado no ar que expirou antes de aterrissar. Se esse é o design, ignore a mensagem ou amplie a janela.
+4. **O reader ainda não teve a sua chance.** Um campo lido só em um estado que o jogador raramente alcança pode juntar três apertos expirados antes de o primeiro ser usado. Se esse é o design, ignore a mensagem, ou chame `Clear` nos apertos sobre os quais o reader decide não agir.
 
 Na versão desta mensagem para Entities, a causa é a mesma, com sistemas no lugar de componentes: um sistema reader faltando, ou um reader ordenado antes do seu writer no mesmo grupo.
 

@@ -13,7 +13,7 @@ O que importa é o que isso torna possível. Coloque o vocabulário de input de 
 * **Intenções de Input de Disparo Único**: `FixedInputEvent` vale por um passo fixo, com a separação entre peek e consume e janelas de buffering por leitura. São dois campos unmanaged, então funciona como `IComponentData` e em código compilado com Burst.
 * **Um Tick Que Se Instala Sozinho**: A fonte padrão se instala no `PlayerLoop` ao fim da fase fixa, então não precisa de objeto na cena nem de ordem de execução de scripts.
 * **Relógios Substituíveis**: `ITickSource` é uma interface, então um projeto pode rodar a partir de um relógio que ele já tem.
-* **Diagnósticos Que Dão Nome Ao Problema**: O editor e os builds de desenvolvimento reportam uma intenção que ninguém consumiu e dois writers que disputaram o mesmo campo.
+* **Diagnósticos Que Dão Nome Ao Problema**: O editor e os builds de desenvolvimento reportam um input que ninguém nunca consome e dois writers que disputaram o mesmo campo.
 * **Suporte Opcional a Entities**: Compilado apenas quando o pacote Entities está presente.
 
 ## Instalação {/* #installation */}
