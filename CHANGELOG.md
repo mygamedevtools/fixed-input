@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/mygamedevtools/fixed-input/compare/1.0.1...1.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* support Unity 6.7 ([#11](https://github.com/mygamedevtools/fixed-input/issues/11)) ([5632aee](https://github.com/mygamedevtools/fixed-input/commit/5632aee5699a051eec4bc1872aec2418b9e46bfc))
+
 ## [1.0.1](https://github.com/mygamedevtools/fixed-input/compare/1.0.0...1.0.1) (2026-11-29)
 
 
