@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Unity.Scripting.LifecycleManagement;
 using Debug = UnityEngine.Debug;
 using UnityEngine;
 
@@ -12,6 +13,7 @@ namespace MyGameDevTools.FixedInput
     public static class FixedInputDiagnostics
     {
         /// <summary>Whether the checks run.</summary>
+        [NoAutoStaticsCleanup]
         public static bool Enabled { get; set; } =
 #if UNITY_EDITOR || UNITY_ENABLE_CHECKS
             true;
@@ -20,15 +22,18 @@ namespace MyGameDevTools.FixedInput
 #endif
 
         /// <summary>The window assumed for a field with no FixedInputWindow attribute.</summary>
+        [NoAutoStaticsCleanup]
         public static uint DefaultWindow { get; set; }
 
 #if UNITY_EDITOR || UNITY_ENABLE_CHECKS
-        static readonly List<WeakReference<object>> _surfaces = new List<WeakReference<object>>();
-        static readonly Dictionary<Type, FieldInfo[]> _fieldsByType = new Dictionary<Type, FieldInfo[]>();
-        static readonly Dictionary<FieldInfo, uint> _windowByField = new Dictionary<FieldInfo, uint>();
-        static readonly Dictionary<WriterKey, WriteRecord> _writes = new Dictionary<WriterKey, WriteRecord>();
-        static readonly HashSet<WriterKey> _reportedDoubleWrite = new HashSet<WriterKey>();
-        static readonly Dictionary<WriterKey, FieldHistory> _history = new Dictionary<WriterKey, FieldHistory>();
+        // ResetState clears these on entering play mode, except _fieldsByType, which holds nothing from
+        // a session.
+        [NoAutoStaticsCleanup] static readonly List<WeakReference<object>> _surfaces = new List<WeakReference<object>>();
+        [NoAutoStaticsCleanup] static readonly Dictionary<Type, FieldInfo[]> _fieldsByType = new Dictionary<Type, FieldInfo[]>();
+        [NoAutoStaticsCleanup] static readonly Dictionary<FieldInfo, uint> _windowByField = new Dictionary<FieldInfo, uint>();
+        [NoAutoStaticsCleanup] static readonly Dictionary<WriterKey, WriteRecord> _writes = new Dictionary<WriterKey, WriteRecord>();
+        [NoAutoStaticsCleanup] static readonly HashSet<WriterKey> _reportedDoubleWrite = new HashSet<WriterKey>();
+        [NoAutoStaticsCleanup] static readonly Dictionary<WriterKey, FieldHistory> _history = new Dictionary<WriterKey, FieldHistory>();
 
         // Expired presses a field may collect, with none ever taken, before it is reported. One is
         // not enough: a stateful reader ignores a press on purpose in a state that does not listen,
@@ -177,6 +182,9 @@ namespace MyGameDevTools.FixedInput
             _writes.Clear();
             _reportedDoubleWrite.Clear();
             _history.Clear();
+
+            // Holds the default window for fields without an attribute, so it goes with the default.
+            _windowByField.Clear();
             DefaultWindow = 0;
             Enabled = true;
         }

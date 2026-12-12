@@ -68,7 +68,7 @@ If you have an idea for a new feature, open an issue and describe the feature in
 
 ## Development Setup
 
-This repository is a Unity project that hosts the package, so the sample and tests have somewhere to run. Open the repository root in Unity 6000.0 or newer.
+This repository is a Unity project that hosts the package, so the sample and tests have somewhere to run. Open the repository root in Unity 6000.7, the version the project is saved with.
 
 | Path | |
 |---|---|
@@ -78,6 +78,8 @@ This repository is a Unity project that hosts the package, so the sample and tes
 | `Assets`, `ProjectSettings` | the host project |
 
 `com.unity.entities` is a development dependency of the host project, not of the package. It is there so the optional Entities assembly is compiled and tested; a consumer without Entities installs nothing extra and compiles nothing extra. Before submitting a change that touches the Entities assembly, also check that the package still compiles with Entities removed from `Packages/manifest.json`.
+
+The package supports every active Unity 6 LTS stream, currently 6000.0, 6000.3 and 6000.7, and CI tests all three. `Packages/manifest.json` targets 6000.7. Older streams need older package versions, so each has its own manifest, such as `Packages/manifest.6.3.json`, which CI copies over `manifest.json` before it opens the project. To open the project in an older stream, do the same locally and delete `Packages/packages-lock.json`, and don't commit either change. When you add a dependency, add it to every manifest.
 
 The host project uses the built-in render pipeline, so the sample renders exactly as it ships. The Universal Render Pipeline package stays installed only so the sample's material converter compiles.
 

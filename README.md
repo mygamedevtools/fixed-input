@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Unity-6000.0%2B-29A19C?logo=unity" alt="Unity 6000.0+">
+  <img src="https://img.shields.io/badge/Unity-6.7-29A19C?logo=unity" alt="Unity 6.7">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/mygamedevtools/fixed-input?color=29A19C" alt="License"></a>
   <a href="https://github.com/mygamedevtools/fixed-input/releases/latest"><img src="https://img.shields.io/github/v/release/mygamedevtools/fixed-input?color=29A19C&amp;sort=semver" alt="Latest release"></a>
   <a href="https://openupm.com/packages/com.mygamedevtools.fixed-input/"><img src="https://img.shields.io/npm/v/com.mygamedevtools.fixed-input?label=OpenUPM&amp;registry_uri=https%3A%2F%2Fpackage.openupm.com&amp;color=29A19C" alt="OpenUPM version"></a>
@@ -21,7 +21,7 @@
 
 ## ⚡ Overview
 
-**My Fixed Tick** is a Unity package for a **deterministic fixed-step tick** and a **one-shot input intent** bound to a single step. In a quick example:
+**My Fixed Tick** is a Unity package for a **deterministic fixed-step tick** and a **one-shot input intent** bound to a single step. It supports Unity 6.0 and newer, and is tested on the 6.0, 6.3 and 6.7 LTS releases. In a quick example:
 
 ```cs
 // A writer, wherever input comes from.
@@ -107,6 +107,9 @@ Download the `com.mygamedevtools.fixed-input.unitypackage` asset from a release 
 5. Click `Add`.
 
 To pin a version, use its tag instead of the branch, e.g. `https://github.com/mygamedevtools/fixed-input.git#upm/1.0.0`.
+
+> [!IMPORTANT]
+> Unity 6.7 only accepts packages from Unity, the Asset Store and your own organizations by default, so the Package Manager window blocks the OpenUPM and tarball installs above, even though both are signed. To allow it, open the `Package Manager` page of the project settings, enable `Advanced` under `Security`, set `Allow packages that have` to `Valid Signatures`, and click `Apply`.
 
 > [!NOTE]
 > The sample, including its 3D Game Kit art, is not imported with the package. Import **Input Surface Reference** from the package's `Samples` tab in the Package Manager when you want it.

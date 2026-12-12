@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using FixedUpdatePhase = UnityEngine.PlayerLoop.FixedUpdate;
@@ -11,6 +12,9 @@ namespace MyGameDevTools.FixedInput
         /// <summary>Identifies our entry in the player loop.</summary>
         public struct FixedInputTickUpdate { }
 
+        // Never reset: the player loop holds a delegate to this exact instance, and a fresh one would
+        // leave readers on a clock nothing advances. OnEnteringPlayMode zeroes its state instead.
+        [NoAutoStaticsCleanup]
         static PlayerLoopTickSource _instance;
 
         /// <summary>The shared instance.</summary>
