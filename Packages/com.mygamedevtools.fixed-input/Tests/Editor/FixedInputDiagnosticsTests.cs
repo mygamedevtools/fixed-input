@@ -44,6 +44,35 @@ namespace MyGameDevTools.FixedInput.Tests
             FixedInputDiagnostics.CheckForUnconsumed(tick + 1);
         }
 
+        /// <summary>Used by one test only, so no other test has its window cached already.</summary>
+        class DefaultWindowSurface
+        {
+            public FixedInputEvent Dodge;
+        }
+
+        [Test]
+        public void ADefaultWindow_DoesNotOutliveAReset()
+        {
+            DefaultWindowSurface surface = new DefaultWindowSurface();
+
+            FixedInputDiagnostics.DefaultWindow = 100;
+            FixedInputDiagnostics.Register(surface);
+            FixedInputDiagnostics.CheckForUnconsumed(1);
+
+            FixedInputDiagnostics.ResetState();
+            FixedInputDiagnostics.Register(surface);
+
+            LogAssert.Expect(LogType.Warning, new Regex("'Dodge'.*window 0"));
+
+            for (uint tick = 200; tick < 200 + FixedInputDiagnostics.UnconsumedThreshold * 10; tick += 10)
+            {
+                surface.Dodge.Set(tick);
+                FixedInputDiagnostics.CheckForUnconsumed(tick + 1);
+            }
+
+            FixedInputDiagnostics.Unregister(surface);
+        }
+
         [Test]
         public void AFieldNobodyReads_IsReportedOnItsThirdExpiredPress()
         {

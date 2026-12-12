@@ -1,3 +1,4 @@
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace MyGameDevTools.FixedInput
@@ -5,8 +6,9 @@ namespace MyGameDevTools.FixedInput
     /// <summary>The ambient tick source, and the one place a project changes which clock is authoritative.</summary>
     public static class MyFixedTick
     {
-        static ITickSource _source;
-        static bool _evictionReported;
+        // OnEnteringPlayMode resets every static here.
+        [NoAutoStaticsCleanup] static ITickSource _source;
+        [NoAutoStaticsCleanup] static bool _evictionReported;
 
         /// <summary>The clock every unwired reader uses.</summary>
         public static ITickSource Source
@@ -38,6 +40,7 @@ namespace MyGameDevTools.FixedInput
         }
 
         /// <summary>Raised when a fixed step closes, carrying the step that just finished.</summary>
+        [NoAutoStaticsCleanup]
         public static event System.Action<uint> StepClosing;
 
         internal static void RaiseStepClosing(uint closingTick)
@@ -103,6 +106,7 @@ namespace MyGameDevTools.FixedInput
 
         sealed class NullTickSource : ITickSource
         {
+            [NoAutoStaticsCleanup]
             internal static readonly NullTickSource Instance = new NullTickSource();
 
             public uint Tick => 0;

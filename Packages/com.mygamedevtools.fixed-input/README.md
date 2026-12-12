@@ -346,4 +346,4 @@ the document.
 
 ## Requirements
 
-Unity 6000.0 or newer. No package dependencies.
+Unity 6000.0 or newer, tested on the 6.0, 6.3 and 6.7 LTS releases. No package dependencies.
