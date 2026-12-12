@@ -19,6 +19,19 @@ As versões são assinadas com a [assinatura de pacotes do UPM](https://docs.uni
 | **Git** | Sem assinatura, sempre |
 | **Unity Package** | Sem assinatura |
 
+:::warning[Unity 6.7]
+Por padrão, o **Unity 6.7** só aceita pacotes da Unity, da Asset Store e das suas próprias organizações. O **Package Manager** bloqueia os métodos **OpenUPM** e **Tarball**, mesmo que ambos sejam assinados. Para permiti-los:
+
+1. Abra `Edit/Project Settings/Package Manager`.
+2. Em `Security`, ative `Advanced`.
+3. Defina `Allow packages that have` como `Valid Signatures`.
+4. Clique em `Apply`.
+
+O Unity ainda avisa que o pacote vem de outra organização. Selecione `Install Anyway` para continuar.
+
+A configuração não se aplica aos métodos **Git** e **Unity Package**. Veja as [configurações de segurança de pacotes](https://docs.unity.com/en-us/engine/6000.7/manual/packages-list/upm-signature-lp/upm-pkg-sec-settings) do Unity para mais detalhes.
+:::
+
 <Tabs defaultValue={(() => {
           if (typeof window !== "undefined") {
               const hash = window.location.hash.replace("#", "").toLowerCase();
